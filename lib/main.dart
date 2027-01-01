@@ -37,17 +37,21 @@ class WelcomeScreen extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
-                Icons.bolt,
-                color: Color(0xFFD4AF37),
-                size: 90,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: Image.asset(
+                  'barq_logo.jpg',
+                  width: 230,
+                  height: 230,
+                  fit: BoxFit.contain,
+                ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 25),
               const Text(
                 'برق',
                 style: TextStyle(
                   color: Color(0xFFD4AF37),
-                  fontSize: 48,
+                  fontSize: 42,
                   fontWeight: FontWeight.bold,
                 ),
               ),
