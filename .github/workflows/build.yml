@@ -23,10 +23,74 @@ jobs:
       - name: Generate Android project files
         run: flutter create --platforms=android --project-name barq --org com.barq .
 
+      - name: Prepare signing key
+        env:
+          BARQ_KEYSTORE_BASE64: ${{ secrets.BARQ_KEYSTORE_BASE64 }}
+          BARQ_KEYSTORE_PASSWORD: ${{ secrets.BARQ_KEYSTORE_PASSWORD }}
+          BARQ_KEY_ALIAS: ${{ secrets.BARQ_KEY_ALIAS }}
+          BARQ_KEY_PASSWORD: ${{ secrets.BARQ_KEY_PASSWORD }}
+        run: |
+          echo "$BARQ_KEYSTORE_BASE64" | base64 --decode > android/app/barq-release.jks
+          cat > android/key.properties <<EOF
+          storePassword=$BARQ_KEYSTORE_PASSWORD
+          keyPassword=$BARQ_KEY_PASSWORD
+          keyAlias=$BARQ_KEY_ALIAS
+          storeFile=app/barq-release.jks
+          EOF
+
+      - name: Configure Android signing
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("android/app/build.gradle.kts")
+          if not p.exists():
+              raise SystemExit("Android Gradle Kotlin file not found")
+
+          s = p.read_text()
+          imports = "import java.util.Properties\n\n"
+          if "import java.util.Properties" not in s:
+              s = imports + s
+
+          config = '''
+          val keystoreProperties = Properties()
+          val keystorePropertiesFile = rootProject.file("key.properties")
+          keystoreProperties.load(keystorePropertiesFile.inputStream())
+
+          '''
+
+          s = s.replace("android {", config + "android {", 1)
+
+          signing = '''
+              signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProperties["keyAlias"] as String
+                      keyPassword = keystoreProperties["keyPassword"] as String
+                      storeFile = file(keystoreProperties["storeFile"] as String)
+                      storePassword = keystoreProperties["storePassword"] as String
+                  }
+              }
+
+          '''
+          s = s.replace("    buildTypes {", signing + "    buildTypes {", 1)
+
+          pattern = r'buildTypes\s*\{\s*release\s*\{.*?\}\s*\}'
+          replacement = '''buildTypes {
+                  release {
+                      signingConfig = signingConfigs.getByName("release")
+                  }
+              }'''
+          s, count = re.subn(pattern, replacement, s, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Could not configure release signing")
+          p.write_text(s)
+          PY
+
       - name: Get dependencies
         run: flutter pub get
 
-      - name: Build APK
+      - name: Build signed APK
         run: flutter build apk --release
 
       - name: Upload APK
