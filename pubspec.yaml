@@ -1,3 +1,4 @@
+
 name: barq
 description: تطبيق برق للمراسلة الآمنة
 publish_to: 'none'
@@ -19,3 +20,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - barq_logo.jpg
