@@ -35,7 +35,7 @@ jobs:
           storePassword=$BARQ_KEYSTORE_PASSWORD
           keyPassword=$BARQ_KEY_PASSWORD
           keyAlias=$BARQ_KEY_ALIAS
-          storeFile=app/barq-release.jks
+          storeFile=barq-release.jks
           EOF
 
       - name: Configure Android signing
@@ -49,41 +49,45 @@ jobs:
               raise SystemExit("Android Gradle Kotlin file not found")
 
           s = p.read_text()
-          imports = "import java.util.Properties\n\n"
-          if "import java.util.Properties" not in s:
-              s = imports + s
 
-          config = '''
+          if "import java.util.Properties" not in s:
+              s = "import java.util.Properties\n\n" + s
+
+          config = """
           val keystoreProperties = Properties()
           val keystorePropertiesFile = rootProject.file("key.properties")
           keystoreProperties.load(keystorePropertiesFile.inputStream())
 
-          '''
+          """
 
           s = s.replace("android {", config + "android {", 1)
 
-          signing = '''
+          signing = """
               signingConfigs {
                   create("release") {
                       keyAlias = keystoreProperties["keyAlias"] as String
                       keyPassword = keystoreProperties["keyPassword"] as String
-                      storeFile = file(keystoreProperties["storeFile"] as String)
+                      storeFile = file("barq-release.jks")
                       storePassword = keystoreProperties["storePassword"] as String
                   }
               }
 
-          '''
+          """
+
           s = s.replace("    buildTypes {", signing + "    buildTypes {", 1)
 
           pattern = r'buildTypes\s*\{\s*release\s*\{.*?\}\s*\}'
-          replacement = '''buildTypes {
+          replacement = """buildTypes {
                   release {
                       signingConfig = signingConfigs.getByName("release")
                   }
-              }'''
+              }"""
+
           s, count = re.subn(pattern, replacement, s, count=1, flags=re.S)
+
           if count != 1:
               raise SystemExit("Could not configure release signing")
+
           p.write_text(s)
           PY
 
